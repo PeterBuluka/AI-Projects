@@ -1,0 +1,91 @@
+// E5 Frontend (owner: Adrian) — US-1.1/US-1.2 auth screens.
+// Contract: api.register({email, name, password}), api.login({email, password})
+// -> {access_token}; store via setToken(), then api.me() -> user object.
+import { useState } from 'react';
+import { ApiError, api, setToken } from '../api';
+
+export default function AuthForm({ onSignedIn }) {
+  const [mode, setMode] = useState('signin');
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  function updateField(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      if (mode === 'signup') {
+        await api.register({
+          email: form.email.trim().toLowerCase(),
+          name: form.name.trim(),
+          password: form.password,
+        });
+      }
+
+      const tokenResponse = await api.login({
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+      });
+
+      setToken(tokenResponse.access_token);
+      const user = await api.me();
+      onSignedIn(user);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to complete that action.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="card auth-card">
+      <div className="auth-toggle" role="tablist" aria-label="Authentication mode">
+        <button type="button" className={mode === 'signin' ? 'pill active' : 'pill'} onClick={() => setMode('signin')}>
+          Sign in
+        </button>
+        <button type="button" className={mode === 'signup' ? 'pill active' : 'pill'} onClick={() => setMode('signup')}>
+          Create account
+        </button>
+      </div>
+
+      <h1>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
+      <p className="subtle">
+        {mode === 'signin'
+          ? 'Use your credentials to re-open your private analysis history.'
+          : 'Join TrustAI to review marketplace listings with structured guidance.'}
+      </p>
+
+      <form onSubmit={handleSubmit}>
+        {error ? <div className="error">{error}</div> : null}
+
+        {mode === 'signup' ? (
+          <div className="field">
+            <label htmlFor="name">Your name</label>
+            <input id="name" name="name" value={form.name} onChange={updateField} required />
+          </div>
+        ) : null}
+
+        <div className="field">
+          <label htmlFor="email">Email</label>
+          <input id="email" name="email" type="email" value={form.email} onChange={updateField} required />
+        </div>
+
+        <div className="field">
+          <label htmlFor="password">Password</label>
+          <input id="password" name="password" type="password" value={form.password} onChange={updateField} minLength="8" required />
+        </div>
+
+        <button type="submit" disabled={loading}>
+          {loading ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+        </button>
+      </form>
+    </div>
+  );
+}
